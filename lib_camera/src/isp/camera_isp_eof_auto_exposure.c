@@ -99,23 +99,24 @@ uint8_t AE_compute_new_exposure(float exposure, float skewness)
     float c = (float)exposure;
     float fc = skewness;
 
+    // if continous exposure mode (>0), reset the bounds. This is done before the current exposure becomes one of
+    // the bounds, so the search restarts from it rather than jumping to the middle of the range.
+    if (count > 0) {
+        if (--count == 0) {
+            a = AE_MIN_EXPOSURE;
+            b = AE_MAX_EXPOSURE;
+            fa = AE_MIN_SK;
+            fb = AE_MAX_SK;
+            count = AE_RESET_COUNT;
+        }
+    }
+
     // compute low and high bounds, depending on sign of skewness
     if (fa * fc > 0.0f) {
         a = c; fa = fc;
     }
     else {
         b = c; fb = fc;
-    }
-
-    // if continous exposure mode (>0), reset the bounds
-    if (count > 0) {
-        if (--count == 0) {
-            a = AE_MIN_EXPOSURE; 
-            b = AE_MAX_EXPOSURE;
-            fa = AE_MIN_SK; 
-            fb = AE_MAX_SK;
-            count = AE_RESET_COUNT;
-        }
     }
 
     // Secant step
