@@ -7,6 +7,7 @@
 #include <string.h>
 #include <assert.h>
 #include <stdarg.h>
+#include <math.h>
 
 #include "unity_fixture.h"
 
@@ -24,6 +25,8 @@ TEST_GROUP_RUNNER(white_balance) {
     RUN_TEST_CASE(white_balance, white_balance__odd);
     RUN_TEST_CASE(white_balance, white_balance__rows);
     RUN_TEST_CASE(white_balance, white_balance__rows_empty);
+    RUN_TEST_CASE(white_balance, white_balance__bl_gamma);
+    RUN_TEST_CASE(white_balance, white_balance__bl_gamma_rows);
     //TODO add timings unit test
     //TODO add test for different sizes
 }
@@ -172,4 +175,75 @@ TEST(white_balance, white_balance__rows_empty) // empty range leaves the image u
     camera_isp_white_balance_rows(&image, 2, 0);
     camera_isp_white_balance_rows(&image, height, 0);
     TEST_ASSERT_EQUAL_INT8_ARRAY(orig, buff, size);
+}
+
+
+// ---- black level + white balance + gamma (LUT) ----
+
+#define BLG_BL    16
+#define BLG_GAMMA 1.8f
+
+// reference: 255 * clip(gain * (u - BL) / (255 - BL), 0, 1) ^ (1 / gamma), u = x + 128
+static int8_t bl_gamma_ref(int8_t x, unsigned c) {
+    const float gain[3] = { WB_gain_RED, WB_gain_GREEN, WB_gain_BLUE };
+    float v = gain[c] * ((int)x + 128 - BLG_BL) / (255 - BLG_BL);
+    v = v < 0 ? 0 : (v > 1 ? 1 : v);
+    return (int8_t)((int)lroundf(255 * powf(v, 1 / BLG_GAMMA)) - 128);
+}
+
+TEST(white_balance, white_balance__bl_gamma) // every input value on every channel, and timing
+{
+    const unsigned height = 40, width = 256, channels = 3;   // all 256 values per channel, 40 times
+    const unsigned size = height * width * channels;
+    static int8_t img_buf[40 * 256 * 3] ALIGNED_4;
+    static int8_t wb_buf[40 * 256 * 3] ALIGNED_4;
+    for (unsigned i = 0; i < height * width; i++) {
+        for (unsigned c = 0; c < channels; c++) {
+            img_buf[3 * i + c] = (int8_t)((i + 85 * c) & 0xFF);
+        }
+    }
+    memcpy(wb_buf, img_buf, size);
+    image_cfg_t image = { .height = height, .width = width, .channels = channels, .size = size, .ptr = img_buf };
+    image_cfg_t image_wb = image;
+    image_wb.ptr = wb_buf;
+
+    unsigned t0 = measure_time();
+    camera_isp_white_balance(&image_wb);
+    unsigned t1 = measure_time();
+    camera_isp_white_balance_black_level_gamma(&image);
+    unsigned t2 = measure_time();
+
+    int max_err = 0;
+    for (unsigned i = 0; i < height * width; i++) {
+        for (unsigned c = 0; c < channels; c++) {
+            int8_t x = (int8_t)((i + 85 * c) & 0xFF);
+            int err = abs(img_buf[3 * i + c] - bl_gamma_ref(x, c));
+            max_err = err > max_err ? err : max_err;
+        }
+    }
+    printf("white balance %ux%u RGB: VPU %.2f ticks/byte, black level + gamma LUT %.2f ticks/byte, max error %d\n",
+        width, height, (float)(t1 - t0) / size, (float)(t2 - t1) / size, max_err);
+    TEST_ASSERT_INT_WITHIN(1, 0, max_err);
+}
+
+TEST(white_balance, white_balance__bl_gamma_rows) // row range matches whole image, rest untouched
+{
+    const unsigned height = 10, width = 20, channels = 3;
+    const unsigned row_size = width * channels, size = height * row_size;
+    const unsigned row = 3, num_rows = 4;
+    int8_t buff[10 * 20 * 3] ALIGNED_4;
+    int8_t orig[10 * 20 * 3] ALIGNED_4;
+    int8_t full[10 * 20 * 3] ALIGNED_4;
+    fill_array_rand_int8(buff, size);
+    memcpy(orig, buff, size);
+    memcpy(full, buff, size);
+    image_cfg_t image = { .height = height, .width = width, .channels = channels, .size = size, .ptr = buff };
+    camera_isp_white_balance_black_level_gamma_rows(&image, row, num_rows);
+    image.ptr = full;
+    camera_isp_white_balance_black_level_gamma(&image);
+
+    const unsigned start = row * row_size, end = (row + num_rows) * row_size;
+    TEST_ASSERT_EQUAL_INT8_ARRAY(orig, buff, start);
+    TEST_ASSERT_EQUAL_INT8_ARRAY(&full[start], &buff[start], end - start);
+    TEST_ASSERT_EQUAL_INT8_ARRAY(&orig[end], &buff[end], size - end);
 }

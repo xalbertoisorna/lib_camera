@@ -36,7 +36,7 @@
 #endif
 
 #ifndef CONFIG_APPLY_AWB
-#define CONFIG_APPLY_AWB    (1) ///< Apply White Balance: 0 skip, 1 apply
+#define CONFIG_APPLY_AWB    (1) ///< White balance (RGB modes): 0 skip, 1 apply, 2 apply with black level and gamma (LUT, slower)
 #endif
 
 #ifndef CONFIG_APPLY_AE

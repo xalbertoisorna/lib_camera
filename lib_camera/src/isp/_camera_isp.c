@@ -254,9 +254,13 @@ void handle_rows_ready(image_cfg_t* image, unsigned roi_ln)
   const unsigned first_row = (roi_ln - (lines - 1)) / scale;
   const unsigned num_rows = lines / scale;
 
-#if (CONFIG_APPLY_AWB)
+#if (CONFIG_APPLY_AWB == 1)
   if (SUPPORTED_AWB(mode)) {
     camera_isp_white_balance_rows(image, first_row, num_rows);
+  }
+#elif (CONFIG_APPLY_AWB == 2)
+  if (SUPPORTED_AWB(mode)) {
+    camera_isp_white_balance_black_level_gamma_rows(image, first_row, num_rows);
   }
 #endif
 

@@ -245,6 +245,25 @@ void camera_isp_white_balance(image_cfg_t* image);
 void camera_isp_white_balance_rows(image_cfg_t* image, unsigned row, unsigned num_rows);
 
 /**
+ * @brief Applies black level, static white balance and gamma 1.8 to the image with one LUT per channel.
+ * Subtracts the sensor black level (16), applies the white balance gains, clips each channel and applies
+ * the gamma, so saturated areas stay white. About 3 ticks per byte, six times `camera_isp_white_balance`.
+ * Image must be in RGB format. Image pointer is updated with the new image.
+ * @param image structure containing image configuration and output RGB pointer.
+ */
+void camera_isp_white_balance_black_level_gamma(image_cfg_t* image);
+
+/**
+ * @brief Applies black level, static white balance and gamma 1.8 to some rows of the image.
+ * Same as `camera_isp_white_balance_black_level_gamma`, restricted to `num_rows` rows starting at `row`.
+ * Image must be in RGB format.
+ * @param image structure containing image configuration and output RGB pointer.
+ * @param row first output row to process.
+ * @param num_rows number of rows to process.
+ */
+void camera_isp_white_balance_black_level_gamma_rows(image_cfg_t* image, unsigned row, unsigned num_rows);
+
+/**
  * @brief Computes camera gain to apply for a new auto exposure step given an image. 
  * Computes the histograms and statistics of the image and computes the new exposure value.
  * It is based on false position method of histogram skewness.

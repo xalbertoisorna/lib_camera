@@ -24,7 +24,7 @@ set(APP_COMPILER_FLAGS
     -report
     -Wall
     -Werror
-    #-fxscope
+    -fxscope
     -mcmodel=large
     -fcmdline-buffer-bytes=1024
     -Wno-xcore-fptrgroup)
