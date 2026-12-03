@@ -19,13 +19,16 @@ extern void wb_scale_image(
     const int16_t vsat[16]
 );
 
-// defined in rgb_img_wb_blg.S
-extern void rgb_img_wb_blg(
-    uint8_t* Y,
-    const uint8_t* X,
-    const uint8_t lut[3][256],
-    const unsigned n_pix
-);
+// defined in img_lookup8.S
+extern void img_lookup8(int8_t *buf, unsigned n, unsigned stride, const uint8_t lut[256]);
+
+// one LUT per channel of n_pix RGB pixels
+static
+void handle_lookup_rgb(int8_t* ptr, unsigned n_pix) {
+    img_lookup8(ptr + 0, n_pix, 3, wb_bl_gamma_lut[0]);
+    img_lookup8(ptr + 1, n_pix, 3, wb_bl_gamma_lut[1]);
+    img_lookup8(ptr + 2, n_pix, 3, wb_bl_gamma_lut[2]);
+}
 
 void camera_isp_white_balance(image_cfg_t* image)
 {
@@ -54,8 +57,7 @@ void camera_isp_white_balance_black_level_gamma(image_cfg_t* image)
 {
     xassert(image->ptr != NULL && "image pointer is NULL");
     xassert(image->channels == 3 && "image must be RGB");
-    uint8_t* ptr = (uint8_t*)image->ptr;
-    rgb_img_wb_blg(ptr, ptr, wb_bl_gamma_lut, image->height * image->width);
+    handle_lookup_rgb(image->ptr, image->height * image->width);
 }
 
 void camera_isp_white_balance_black_level_gamma_rows(image_cfg_t* image, unsigned row, unsigned num_rows)
@@ -63,6 +65,5 @@ void camera_isp_white_balance_black_level_gamma_rows(image_cfg_t* image, unsigne
     xassert(image->ptr != NULL && "image pointer is NULL");
     xassert(image->channels == 3 && "image must be RGB");
     xassert(row + num_rows <= image->height && "rows out of range");
-    uint8_t* ptr = (uint8_t*)image->ptr + (row * image->width * image->channels);
-    rgb_img_wb_blg(ptr, ptr, wb_bl_gamma_lut, num_rows * image->width);
+    handle_lookup_rgb(image->ptr + (row * image->width * image->channels), num_rows * image->width);
 }

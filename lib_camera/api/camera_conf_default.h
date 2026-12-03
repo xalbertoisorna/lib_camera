@@ -39,6 +39,10 @@
 #define CONFIG_APPLY_AWB    (1) ///< White balance (RGB modes): 0 skip, 1 apply, 2 apply with black level and gamma (LUT, slower)
 #endif
 
+#ifndef CONFIG_APPLY_YUV_GAMMA
+#define CONFIG_APPLY_YUV_GAMMA (0) ///< YUV2: 0 as before, 1 black level, gamma 1.8 on Y and chroma x1.75 (Y LUT, slower)
+#endif
+
 #ifndef CONFIG_APPLY_AE
 #define CONFIG_APPLY_AE     (1) ///< Apply Auto Exposure: 0 to skip, 1 apply once, 2 continuous
 #endif

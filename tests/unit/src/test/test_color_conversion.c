@@ -12,6 +12,8 @@
 #include "unity_fixture.h"
 
 #include "camera_conv.h"
+#include "camera_isp.h"
+#include "kernels_yuv.h"
 #include "helpers.h"
 
 // defined in raw8_block_to_yuv422.S
@@ -37,6 +39,7 @@ TEST_GROUP_RUNNER(color_conversion) {
   RUN_TEST_CASE(color_conversion, conversion__raw_to_yuv2);
   RUN_TEST_CASE(color_conversion, conversion__raw_to_yuv2_flat);
   RUN_TEST_CASE(color_conversion, conversion__raw_to_yuv2_color_bars);
+  RUN_TEST_CASE(color_conversion, conversion__yuv_gamma_rows);
 }
 TEST_GROUP(color_conversion);
 TEST_SETUP(color_conversion) { fflush(stdout); print_separator("color_conversion");}
@@ -236,3 +239,33 @@ TEST(color_conversion, conversion__raw_to_yuv2_color_bars) // fully on/off chann
     TEST_ASSERT_INT_WITHIN(2, bars[i].v, v);
   }
 }
+
+TEST(color_conversion, conversion__yuv_gamma_rows) // gamma LUT on the Y bytes only, U and V untouched
+{
+  const unsigned widths[] = { 37, 200, 640 };   // 37: not a multiple of 16 (skipped blocks)
+  static int8_t buf[2][640 * 2] ALIGNED_4;
+  static int8_t orig[2][640 * 2] ALIGNED_4;
+  for (unsigned w = 0; w < sizeof(widths) / sizeof(widths[0]); w++) {
+    const unsigned width = widths[w];
+    fill_array_rand_int8(&buf[0][0], sizeof(buf));
+    memcpy(orig, buf, sizeof(buf));
+    image_cfg_t image = { .height = 2, .width = width, .channels = 2, .size = 2 * width * 2, .ptr = &buf[0][0] };
+    // rows are width * 2 bytes apart (no ring)
+    unsigned t0 = measure_time();
+    camera_isp_yuv_gamma_rows(&image, 1, 1);
+    unsigned t1 = measure_time();
+    unsigned mismatch = 0, touched = 0;
+    int8_t *row0 = &buf[0][0], *orow0 = &orig[0][0];
+    for (unsigned i = 0; i < width * 2; i++) {
+      touched += (row0[i] != orow0[i]);                        // row 0 must stay as it was
+      int8_t in = orow0[width * 2 + i], out = row0[width * 2 + i];
+      int8_t expected = (i % 2 == 0) ? (int8_t)kernels_yuv422_gamma[(uint8_t)in] : in;
+      mismatch += (out != expected);
+    }
+    printf("yuv gamma %u px: %u ticks (%.2f per pixel), mismatches %u, other row changed %u\n",
+      width, t1 - t0, (float)(t1 - t0) / width, mismatch, touched);
+    TEST_ASSERT_EQUAL_UINT(0, mismatch);
+    TEST_ASSERT_EQUAL_UINT(0, touched);
+  }
+}
+

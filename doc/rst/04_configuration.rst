@@ -33,6 +33,7 @@ The library build-time settings are defined in ``camera_conf_default.h``. Each s
 - ``CONFIG_FLIP``: sensor readout orientation. ``FLIP_VERTICAL`` flips the image vertically in the sensor hardware; the ISP shifts the region of interest by one line to keep the same Bayer pattern.
 - ``CONFIG_BINNING``: enables 2x2 binning in the sensor (``BINNING_ON``) or full resolution readout (``BINNING_OFF``).
 - ``CONFIG_CENTRALISE``: centres the sensor region within the sensor active area (``CENTRALISE_ON``) or places it at the origin (``CENTRALISE_OFF``).
+- ``CONFIG_APPLY_YUV_GAMMA``: ``0`` keeps the YUV2 output as before, ``1`` subtracts the black level, applies gamma 1.8 to Y (one lookup table, about 3 ticks per pixel, applied per row) and scales the chroma by 1.75. In streaming applications where AE runs on RGB frames (for example face detection frames) use it together with ``CONFIG_APPLY_AWB`` ``2``, so that AE sees the same tone curve as the YUV2 output.
 - ``CONFIG_APPLY_AWB``: ``0`` disables automatic white balance, ``1`` enables it, ``2`` enables it together with black level subtraction and gamma 1.8 in one lookup table per channel (``camera_isp_white_balance_black_level_gamma``), about six times slower. Only applied to RGB modes.
 - ``CONFIG_APPLY_AE``: ``0`` disables automatic exposure, ``1`` applies it once, ``2`` applies it continuously. Only applied to RGB and YUV modes.
 - ``CONFIG_STREAMING``: ``0`` starts the sensor for each capture and stops it at the end of the frame (default). ``1`` keeps the sensor streaming, see :ref:`lib_camera_streaming`.

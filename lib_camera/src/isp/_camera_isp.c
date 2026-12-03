@@ -263,6 +263,11 @@ void handle_rows_ready(image_cfg_t* image, unsigned roi_ln)
     camera_isp_white_balance_black_level_gamma_rows(image, first_row, num_rows);
   }
 #endif
+#if (CONFIG_APPLY_YUV_GAMMA)
+  if (mode == MODE_YUV2) {
+    camera_isp_yuv_gamma_rows(image, first_row, num_rows);
+  }
+#endif
 
   for (unsigned r = first_row; r < first_row + num_rows; r++) {
     camera_isp_line_callback(image, r, camera_isp_row_ptr(image, r));

@@ -12,3 +12,4 @@ extern const int8_t kernels_yuv422[16*32];
 extern const int16_t kernels_yuv422_sat[16];
 extern const int8_t kernels_yuv422_wb_g[32];
 extern const int8_t kernels_yuv422_wb_k[32];
+extern const uint8_t kernels_yuv422_gamma[256];

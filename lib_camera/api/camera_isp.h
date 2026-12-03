@@ -224,6 +224,17 @@ void camera_isp_raw8_to_rgb4(image_cfg_t* image, int8_t* data_in, unsigned ln);
  * @param ln current sensor line number.
  */
 void camera_isp_raw8_to_yuv2(image_cfg_t* image, int8_t* data_in, unsigned ln);
+
+/**
+ * @brief Applies gamma 1.8 to the Y bytes of some YUV2 rows (LUT, about 3 ticks per pixel).
+ * Used by the ISP with `CONFIG_APPLY_YUV_GAMMA`: the YUV2 conversion then also subtracts the black level and
+ * scales the chroma, so the function only makes sense on rows produced that way. Follows `ring_rows`.
+ * @param image structure containing image configuration and output YUV2 pointer.
+ * @param row first output row to process.
+ * @param num_rows number of rows to process.
+ */
+void camera_isp_yuv_gamma_rows(image_cfg_t* image, unsigned row, unsigned num_rows);
+
 // ---------------------------- White Balancing / Auto Exposure  -------------------------------
 
 /**

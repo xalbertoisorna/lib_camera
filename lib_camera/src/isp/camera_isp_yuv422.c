@@ -23,6 +23,9 @@ extern void raw8_block_to_yuv422(
     unsigned line_size
 );
 
+// defined in img_lookup8.S
+extern void img_lookup8(int8_t *buf, unsigned n, unsigned stride, const uint8_t lut[256]);
+
 void camera_isp_raw8_to_yuv2(image_cfg_t* image, int8_t* data_in, unsigned sensor_ln){
     unsigned x1 = image->config->x1;
     unsigned y1 = image->config->y1;
@@ -38,5 +41,12 @@ void camera_isp_raw8_to_yuv2(image_cfg_t* image, int8_t* data_in, unsigned senso
         unsigned img_ln = (roi_ln - 1) >> 1;
         int8_t *out_ptr = camera_isp_row_ptr(image, img_ln);
         raw8_block_to_yuv422(out_ptr, &input_rows[0][0], img_width, MODE_YUV2_MAX_SIZE);
+    }
+}
+
+void camera_isp_yuv_gamma_rows(image_cfg_t* image, unsigned row, unsigned num_rows) {
+    // Y bytes of YUYV: every second byte
+    for (unsigned r = row; r < row + num_rows; r++) {
+        img_lookup8(camera_isp_row_ptr(image, r), image->width, 2, kernels_yuv422_gamma);
     }
 }
