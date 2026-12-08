@@ -9,7 +9,7 @@ lib_camera: Camera Library
 :scope: General Use
 :description: Camera Library
 :category: Vision
-:keywords: Serial interface, DSP, IO
+:keywords: Serial interface, DSP, IO, MIPI CSI
 :devices: xcore.ai
 
 *******
