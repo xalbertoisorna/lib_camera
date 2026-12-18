@@ -39,6 +39,7 @@ void camera_isp_raw8_to_yuv2(image_cfg_t* image, int8_t* data_in, unsigned senso
         unsigned img_ln = (roi_ln - 1) >> 1;
         int8_t *out_ptr = camera_isp_row_ptr(image, img_ln);
         raw8_block_to_yuv422(out_ptr, &input_rows[0][0], img_width, MODE_YUV2_MAX_SIZE);
+        camera_isp_ae_row(image, img_ln, out_ptr);
         camera_isp_line_callback(image, img_ln, out_ptr);
     }
 }

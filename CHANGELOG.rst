@@ -8,6 +8,8 @@ lib_camera change log
   * ADDED: ``camera_isp_line_callback`` to forward image rows as they are
     produced.
   * ADDED: ``camera_isp_stop`` to stop the sensor.
+  * ADDED: auto exposure on streaming YUV2 frames, from a histogram built as
+    the rows are made, every ``CONFIG_AE_INTERVAL`` frames.
   * CHANGED: ``camera.h`` includes the full API, a single include is enough.
   * CHANGED: ``mipi_header_t`` and ``mipi_packet_t`` moved to ``camera_mipi.h``.
   * CHANGED: RAW, RGB4 and YUV2 maximum row size is ``SENSOR_WIDTH``.

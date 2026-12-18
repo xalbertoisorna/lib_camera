@@ -43,6 +43,10 @@
 #define CONFIG_APPLY_AE     (1) ///< Apply Auto Exposure: 0 to skip, 1 apply once, 2 continuous
 #endif
 
+#ifndef CONFIG_AE_INTERVAL
+#define CONFIG_AE_INTERVAL  (4) ///< Streaming YUV2 frames per AE update (a new exposure takes effect 1-2 frames later)
+#endif
+
 #ifndef CONFIG_STREAMING
 #define CONFIG_STREAMING    (0) ///< Sensor mode: 0 start/stop the sensor per capture, 1 continuous streaming
 #endif

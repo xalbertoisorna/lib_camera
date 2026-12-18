@@ -252,6 +252,23 @@ void camera_isp_white_balance_frame(image_cfg_t* image);
 unsigned camera_isp_auto_exposure(image_cfg_t* image);
 
 /**
+ * @brief Starts the auto exposure of a capture, at its first frame line.
+ * Picks the captures that feed AE: RGB and YUV2 images, and for streaming (ring) frames YUV2 only, every
+ * CONFIG_AE_INTERVAL frames. For YUV2 it clears the histogram that camera_isp_ae_row builds.
+ * @param image structure containing image configuration.
+ */
+void camera_isp_ae_start(const image_cfg_t* image);
+
+/**
+ * @brief Adds a YUV2 output row to the auto exposure histogram (luma, every 4th row and 8th pixel).
+ * Does nothing outside the captures camera_isp_ae_start picked for YUV2.
+ * @param image structure containing image configuration.
+ * @param row output row number.
+ * @param row_data pointer to the row.
+ */
+void camera_isp_ae_row(const image_cfg_t* image, unsigned row, const int8_t* row_data);
+
+/**
  * @brief Runs auto exposure, applies the result to the sensor and stores it in the AE state.
  * @param image structure containing image configuration.
  * @param ae_value AE state: new exposure value in [1, 80], or 0 if the exposure is already adjusted.
