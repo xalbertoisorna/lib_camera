@@ -26,6 +26,10 @@
 #define AE_MAX_SAMPLES      (8192)
 #endif
 
+// YUV2 rows sampled for the histogram (camera_isp_ae_row): every 4th row, every 8th pixel
+#define AE_ROW_MASK         (3)
+#define AE_ROW_PIX_STEP     (8)
+
 #define AE_MARGIN           (0.1)     // default marging for the auto exposure error
 #define AE_INIT_EXPOSURE    (35)      // initial exposure value
 #define AE_MIN_EXPOSURE     (1)       // minimum value for exposure
@@ -237,16 +241,39 @@ void stats_compute_stats(
     histograms_t* histograms,
     image_cfg_t* image)
 {
-    (void)image;
     channel_histogram_t* h[3] = {
         &histograms->histogram_red, &histograms->histogram_green, &histograms->histogram_blue};
     channel_stats_t* st[3] = {&stats->stats_red, &stats->stats_green, &stats->stats_blue};
 
-    for (int c = 0; c < 3; c++) {
+    // YUV: luma only (in red), the same statistics for the three channels
+    const int luma = (image->channels == 2);
+    const int channels = luma ? 1 : 3;
+    for (int c = 0; c < channels; c++) {
         float inv_samples = (h[c]->samples) ? (1.0f / h[c]->samples) : 0.0f;
         stats_simple(h[c], st[c], inv_samples);
         stats_skewness(h[c], st[c], inv_samples);
     }
+    if (luma) {
+        stats->stats_green = stats->stats_red;
+        stats->stats_blue = stats->stats_red;
+    }
+}
+
+// Adds every step-th value of pix[0, len) to the histogram
+static inline
+void hist_add(
+    channel_histogram_t* hist,
+    const int8_t* pix,
+    uint32_t len,
+    uint32_t step)
+{
+    uint32_t samples = 0;
+    for (uint32_t k = 0; k < len; k += step) {
+        const uint8_t val = (uint8_t)pix[k] ^ 0x80; // int8_t to uint8_t
+        hist->bins[val >> HIST_QUANT_BITS]++;
+        samples++;
+    }
+    hist->samples += samples;
 }
 
 static
@@ -265,17 +292,7 @@ void stats_compute_hist_channel(
         stride |= 1;
     }
     const uint32_t step = stride * channels;
-    uint32_t samples = 0;
-    int16_t val = 0;
-    for (uint32_t k = chan_start; k < img_size; k += step) {
-        val = pix[k];
-        val += 128; // convert from int8_t to uint8_t
-        val = (val < 0) ? 0 : (val > 255) ? 255 : val;
-        val >>= HIST_QUANT_BITS;
-        hist->bins[val]++;
-        samples++;
-    }
-    hist->samples = samples;
+    hist_add(hist, pix + chan_start, img_size - chan_start, step);
 }
 
 static 
@@ -292,10 +309,8 @@ void stats_compute_histograms(
             chans[2] = CHANNEL_BLUE;
             break;
         case 2:
-            // YUV422: luma only, the same histogram for the three channels
+            // YUV422: luma only, in red
             stats_compute_hist_channel(&histograms->histogram_red, image, CHANNEL_Y);
-            histograms->histogram_green = histograms->histogram_red;
-            histograms->histogram_blue = histograms->histogram_red;
             return;
         default:
             xassert(0); // unsupported channel format
@@ -307,13 +322,46 @@ void stats_compute_histograms(
 }
 
 
-static
-void stats_reset(
-    histograms_t* histograms,
-    statistics_t* stats)
+// AE state, ISP thread only. The histograms live through a capture: YUV2 builds them from its rows.
+static histograms_t ae_hist;
+static unsigned ae_frame = 0;   // this capture feeds AE (camera_isp_ae_start)
+static unsigned ae_rows = 0;    // ae_hist is built from the rows (camera_isp_ae_row)
+
+void camera_isp_ae_start(const image_cfg_t* image)
 {
-    memset(histograms, 0, sizeof(histograms_t));
-    memset(stats, 0, sizeof(statistics_t));
+    static unsigned countdown = 1;
+    const camera_mode_t mode = image->config->mode;
+    ae_frame = 0;
+    ae_rows = 0;
+
+    // AE needs CONFIG_APPLY_AE and an RGB/YUV image
+    if (!CONFIG_APPLY_AE || mode == MODE_RAW) {
+        return;
+    }
+    // streaming (ring) frames: YUV2 only, every CONFIG_AE_INTERVAL
+    if (image->ring_rows) {
+        if (mode != MODE_YUV2 || --countdown) {
+            return;
+        }
+        countdown = CONFIG_AE_INTERVAL;
+    }
+    ae_frame = 1;
+
+    // YUV2: histogram from the rows
+    if (mode == MODE_YUV2) {
+        memset(&ae_hist, 0, sizeof(ae_hist));
+        ae_rows = 1;
+    }
+}
+
+void camera_isp_ae_row(const image_cfg_t* image, unsigned row, const int8_t* row_data)
+{
+    // AE captures only, every 4th row
+    if (!ae_rows || (row & AE_ROW_MASK)) {
+        return;
+    }
+    // luma at the even bytes, every AE_ROW_PIX_STEP pixels
+    hist_add(&ae_hist.histogram_red, row_data + CHANNEL_Y, image->width * 2, 2 * AE_ROW_PIX_STEP);
 }
 
 unsigned camera_isp_auto_exposure(image_cfg_t* image)
@@ -324,16 +372,18 @@ unsigned camera_isp_auto_exposure(image_cfg_t* image)
         return AE_DONE; // already done   
     }
     
-    // init histograms and statistics
-    histograms_t histograms;
+    // init statistics
     statistics_t statistics;
-    stats_reset(&histograms, &statistics);
+    memset(&statistics, 0, sizeof(statistics));
 
-    // compute histograms
-    stats_compute_histograms(&histograms, image);
-        
+    // compute histograms, unless built from the rows
+    if (!ae_rows) {
+        memset(&ae_hist, 0, sizeof(ae_hist));
+        stats_compute_histograms(&ae_hist, image);
+    }
+
     // compute statistics
-    stats_compute_stats(&statistics, &histograms, image);
+    stats_compute_stats(&statistics, &ae_hist, image);
 
     // compute auto exposure
     ae_value = AE_compute_exposure(&statistics);
@@ -344,8 +394,8 @@ unsigned camera_isp_auto_exposure(image_cfg_t* image)
 
 void camera_isp_auto_exposure_state(image_cfg_t* image, unsigned* ae_value)
 {
-    // AE needs CONFIG_APPLY_AE and a whole RGB/YUV image
-    if (!CONFIG_APPLY_AE || image->config->mode == MODE_RAW || image->ring_rows) {
+    // AE only on the captures camera_isp_ae_start picked
+    if (!ae_frame) {
         *ae_value = AE_DONE;
         return;
     }

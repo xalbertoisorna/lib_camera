@@ -154,6 +154,9 @@ void camera_isp_packet_handler(
       ph_state.wait_for_frame_start = 0;
       ph_state.in_line_number = 0;
       ph_state.frame_number++;
+      if (image_cfg->ptr != NULL) {
+        camera_isp_ae_start(image_cfg);
+      }
       break;
 
     case MIPI_DT_RAW8:

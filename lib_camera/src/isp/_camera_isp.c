@@ -348,6 +348,7 @@ void camera_isp_packet_handler(
       if (ph_state.capture_pending) {
         ph_state.capture_pending = 0;
         ph_state.capturing = 1;
+        camera_isp_ae_start(image_cfg);
       }
       break;
 
