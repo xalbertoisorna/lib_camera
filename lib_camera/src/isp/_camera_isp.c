@@ -8,7 +8,6 @@
 #include <xcore/assert.h>
 #include <xcore/select.h>
 #include <xcore/hwtimer.h>
-#include <xcore/assert.h>
 
 // debug options
 // (can be enabled via: -DDEBUG_PRINT_ENABLE_CAM_ISP=1)
@@ -23,9 +22,8 @@
 
 // -------- Globals & Constants -------------
 
-// AWB works on RGB888 only, AE on RGB and YUV
-#define SUPPORTED_AWB(mode) ((mode) == MODE_RGB1 || (mode) == MODE_RGB2 || (mode) == MODE_RGB4)
-#define SUPPORTED_AE(mode)  ((mode) != MODE_RAW)
+// Captures allowed while AE converges
+#define MAX_CAPTURE_STEPS            (20)
 
 // MIPI packet buffers
 #define MIPI_PKT_BUFFER_COUNT       (4)
@@ -82,21 +80,6 @@ static const unsigned sensor_scale_values[] = {
   [MODE_YUV2] = 2,
 };
 
-// Sensor lines per block of output rows
-static const unsigned sensor_lines_per_rows[] = {
-  [MODE_RAW]  = 1,
-  [MODE_RGB1] = 2,
-  [MODE_RGB2] = 4,
-  [MODE_RGB4] = 4,
-  [MODE_YUV2] = 2,
-};
-
-// AE needs a whole RGB/YUV image
-static inline unsigned ae_applies(const image_cfg_t* image) {
-  const unsigned whole_image = (image->ring_rows == 0);
-  return CONFIG_APPLY_AE && SUPPORTED_AE(image->config->mode) && whole_image;
-}
-
 // -------- Sensor control --------------
 // Start/stop: sensor runs only during a capture. Streaming: until camera_isp_stop().
 
@@ -131,9 +114,8 @@ void handle_sensor_frame_delivered(void) {
 // -------- Image API -------------------
 void camera_isp_prepare_capture(chanend_t c_cam, image_cfg_t* image)
 {
-  // Without AE there is nothing to converge: a single capture is enough
-  const unsigned max_steps = ae_applies(image) ? 20 : 1;
-  for (unsigned i = 0; i < max_steps; i++) {
+  // Repeat captures until AE converges (AE_DONE when there is nothing to do)
+  for (unsigned i = 0; i < MAX_CAPTURE_STEPS; i++) {
     camera_isp_start_capture(c_cam, image);
     camera_isp_get_capture(c_cam);
     if (!ph_state.ae_value) {
@@ -183,15 +165,11 @@ void handle_post_process(image_cfg_t* image)
     return;
   }
 
+  // White balance the whole frame, before AE
+  camera_isp_white_balance_frame(image);
+
   // Auto exposure
-  #if (CONFIG_APPLY_AE)
-    if (ae_applies(image)) {
-      ph_state.ae_value = camera_isp_auto_exposure(image);
-      if (ph_state.ae_value) {
-        camera_sensor_set_exposure(ph_state.ae_value);
-      }
-    }
-  #endif // CONFIG_APPLY_AE
+  camera_isp_auto_exposure_state(image, &ph_state.ae_value);
 }
 
 static
@@ -240,31 +218,6 @@ void handle_stop_request(chanend_t c_cam)
   }
 }
 
-// After each converted sensor line
-static
-void handle_rows_ready(image_cfg_t* image, unsigned roi_ln)
-{
-  // Rows complete every `lines` sensor lines
-  const camera_mode_t mode = image->config->mode;
-  const unsigned lines = sensor_lines_per_rows[mode];
-  const unsigned scale = sensor_scale_values[mode];
-  if ((roi_ln % lines) != lines - 1) {
-    return;
-  }
-  const unsigned first_row = (roi_ln - (lines - 1)) / scale;
-  const unsigned num_rows = lines / scale;
-
-#if (CONFIG_APPLY_AWB)
-  if (SUPPORTED_AWB(mode)) {
-    camera_isp_white_balance_rows(image, first_row, num_rows);
-  }
-#endif
-
-  for (unsigned r = first_row; r < first_row + num_rows; r++) {
-    camera_isp_line_callback(image, r, camera_isp_row_ptr(image, r));
-  }
-}
-
 static
 void handle_expected_lines(image_cfg_t* image, int8_t* data_in) {
   unsigned ln = ph_state.in_line_number;
@@ -303,8 +256,6 @@ void handle_expected_lines(image_cfg_t* image, int8_t* data_in) {
       break;
     }
   }
-
-  handle_rows_ready(image, ln - image->config->y1);
 }
 
 
@@ -354,7 +305,7 @@ void camera_isp_coordinates_compute(image_cfg_t* img_cfg){
   debug_printf("Mode: %d\n", mode);
 
   // ensure everything is logical
-  xassert(cond_raw || cond_rgb || cond_yuv && "channels not valid");
+  xassert((cond_raw || cond_rgb || cond_yuv) && "channels not valid");
   xassert(cfg->sensor_width <= max_size && "sensor_width");
   xassert(cfg->x1 < cfg->x2 && "x1");
   xassert(cfg->y1 < cfg->y2 && "y1");

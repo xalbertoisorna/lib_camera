@@ -123,7 +123,7 @@ TEST(timings, timing__yuv_paths)
   t0 = measure_time();
   split_chans_4ln_raw8_to_rgb(rgb, &raw[0][0], 0, YW, 2 * YW);
   unsigned t1 = measure_time();
-  camera_isp_white_balance_rows(&img, 0, 2);
+  camera_isp_white_balance(&img);
   unsigned t2 = measure_time();
   for (unsigned i = 0; i < 2 * YW; i++) {
     yuv_px[i] = camera_rgb_to_yuv(rgb[3 * i], rgb[3 * i + 1], rgb[3 * i + 2]);

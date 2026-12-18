@@ -79,10 +79,7 @@ void handle_post_process(image_cfg_t* image)
 #endif
 
 #if (CONFIG_APPLY_AE)
-  ph_state.ae_value = camera_isp_auto_exposure(image);
-  if (ph_state.ae_value) {
-    camera_sensor_set_exposure(ph_state.ae_value);
-  }
+  camera_isp_auto_exposure_state(image, &ph_state.ae_value);
 #endif
 }
 

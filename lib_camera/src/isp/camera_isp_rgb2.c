@@ -37,5 +37,13 @@ void camera_isp_raw8_to_rgb2(image_cfg_t* image, int8_t* data_in, unsigned senso
         int8_t *img_ptr = image->ptr;
 
         split_chans_4ln_raw8_to_rgb(img_ptr, &input_rows[0][0], img_ln, img_width, MODE_RGB2_MAX_SIZE);
+
+        // four lines make two output rows
+        const unsigned row0 = img_ln >> 1;
+        const unsigned row1 = row0 + 1;
+        const int8_t* row0_ptr = camera_isp_row_ptr(image, row0);
+        const int8_t* row1_ptr = camera_isp_row_ptr(image, row1);
+        camera_isp_line_callback(image, row0, row0_ptr);
+        camera_isp_line_callback(image, row1, row1_ptr);
     }
 }

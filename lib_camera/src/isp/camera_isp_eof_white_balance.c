@@ -71,18 +71,16 @@ void camera_isp_white_balance(image_cfg_t* image)
     wb_scale_image(image, vk_rgb, vc_rgb, vsat);
 }
 
-void camera_isp_white_balance_rows(image_cfg_t* image, unsigned row, unsigned num_rows)
+void camera_isp_white_balance_frame(image_cfg_t* image)
 {
-    xassert(image->ptr != NULL && "image pointer is NULL");
-    xassert(row + num_rows <= image->height && "rows out of range");
-    if (num_rows == 0) {
+#if (CONFIG_APPLY_AWB)
+    if (image == NULL || image->ptr == NULL || image->config == NULL) {
         return;
     }
-    // wb_scale_image always runs its loop once: needs at least 4 pixels
-    xassert(num_rows * image->width >= 4 && "white balance needs at least 4 pixels");
-    image_cfg_t rows = *image;
-    rows.height = num_rows;
-    rows.size = num_rows * image->width * image->channels;
-    rows.ptr = image->ptr + (row * image->width * image->channels);
-    wb_scale_image(&rows, vk_rgb, vc_rgb, vsat);
+    // AWB works on RGB888 only (RGB1, RGB2, RGB4)
+    const camera_mode_t mode = image->config->mode;
+    if (mode == MODE_RGB1 || mode == MODE_RGB2 || mode == MODE_RGB4) {
+        camera_isp_white_balance(image);
+    }
+#endif
 }

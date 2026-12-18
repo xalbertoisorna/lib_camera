@@ -37,5 +37,10 @@ void camera_isp_raw8_to_rgb4(image_cfg_t* image, int8_t* data_in, unsigned senso
         int8_t *img_ptr = image->ptr;
 
         block_ds_4ln_raw8_to_rgb(img_ptr, &input_rows[0][0], img_ln, img_width, MODE_RGB4_MAX_SIZE);
+
+        // four lines make one output row
+        const unsigned row0 = img_ln >> 2;
+        const int8_t* row0_ptr = camera_isp_row_ptr(image, row0);
+        camera_isp_line_callback(image, row0, row0_ptr);
     }
 }

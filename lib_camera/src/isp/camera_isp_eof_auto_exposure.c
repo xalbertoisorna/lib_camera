@@ -10,6 +10,7 @@
 
 #include "camera_isp.h"
 #include "camera_utils.h"
+#include "sensor_wrapper.h"
 
 // debug options
 // (can be enabled via: -DDEBUG_PRINT_ENABLE_CAM_ISP_AE=1)
@@ -339,4 +340,19 @@ unsigned camera_isp_auto_exposure(image_cfg_t* image)
 
     // return to isp new value
     return ae_value;
+}
+
+void camera_isp_auto_exposure_state(image_cfg_t* image, unsigned* ae_value)
+{
+    // AE needs CONFIG_APPLY_AE and a whole RGB/YUV image
+    if (!CONFIG_APPLY_AE || image->config->mode == MODE_RAW || image->ring_rows) {
+        *ae_value = AE_DONE;
+        return;
+    }
+
+    // get new AE value
+    *ae_value = camera_isp_auto_exposure(image);
+    if (*ae_value) {
+        camera_sensor_set_exposure(*ae_value);
+    }
 }

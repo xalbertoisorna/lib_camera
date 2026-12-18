@@ -32,12 +32,20 @@ void camera_isp_raw8_to_rgb1(image_cfg_t* image, int8_t* data_in, unsigned senso
         return;
     }
 
-    // odd line: new line in row 3, demosaic rows roi_ln - 3 .. roi_ln into their middle rows
+    // odd line: new line in row 3
     xmemcpy(&input_rows[3][0], src, width);
 
     // skip until rows 0 .. 3 are in
     if (roi_ln < 3) {return;}
 
-    // demosaic the middle rows
-    demosaic_2ln_raw8_to_rgb(image->ptr, &input_rows[0][0], roi_ln - 2, width, MODE_RGB1_MAX_SIZE);
+    // demosaic the middle rows roi_ln - 2 and roi_ln - 1 (first and last rows are never converted, see README)
+    const unsigned row0 = roi_ln - 2;
+    const unsigned row1 = row0 + 1;
+    const int8_t* row0_ptr = camera_isp_row_ptr(image, row0);
+    const int8_t* row1_ptr = camera_isp_row_ptr(image, row1);
+    demosaic_2ln_raw8_to_rgb(image->ptr, &input_rows[0][0], row0, width, MODE_RGB1_MAX_SIZE);
+
+    // notify the converted rows
+    camera_isp_line_callback(image, row0, row0_ptr);
+    camera_isp_line_callback(image, row1, row1_ptr);
 }

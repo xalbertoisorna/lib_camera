@@ -235,14 +235,11 @@ void camera_isp_raw8_to_yuv2(image_cfg_t* image, int8_t* data_in, unsigned ln);
 void camera_isp_white_balance(image_cfg_t* image);
 
 /**
- * @brief Applies Static White Balancing to some rows of the image.
- * Same as `camera_isp_white_balance`, restricted to `num_rows` rows starting at `row`.
- * Image must be in RGB format.
+ * @brief Applies Static White Balancing to a whole frame if it is valid, its mode supports AWB and CONFIG_APPLY_AWB is set.
+ * Does nothing if the image, its pointer or its configuration is NULL, or the mode is not RGB1, RGB2 or RGB4.
  * @param image structure containing image configuration and output RGB pointer.
- * @param row first output row to process.
- * @param num_rows number of rows to process.
  */
-void camera_isp_white_balance_rows(image_cfg_t* image, unsigned row, unsigned num_rows);
+void camera_isp_white_balance_frame(image_cfg_t* image);
 
 /**
  * @brief Computes camera gain to apply for a new auto exposure step given an image. 
@@ -253,6 +250,13 @@ void camera_isp_white_balance_rows(image_cfg_t* image, unsigned row, unsigned nu
  * @return uint8_t new exposure value in [1, 80] or 0 if the exposure is already adjusted.
  */
 unsigned camera_isp_auto_exposure(image_cfg_t* image);
+
+/**
+ * @brief Runs auto exposure, applies the result to the sensor and stores it in the AE state.
+ * @param image structure containing image configuration.
+ * @param ae_value AE state: new exposure value in [1, 80], or 0 if the exposure is already adjusted.
+ */
+void camera_isp_auto_exposure_state(image_cfg_t* image, unsigned* ae_value);
 
 /// @} endgroup camera_isp_api
 
