@@ -434,7 +434,6 @@ void camera_isp_thread(
 
   mipi_packet_t ALIGNED_8 packet_buffer[MIPI_PKT_BUFFER_COUNT];
   mipi_packet_t* pkt;
-  unsigned pkt_idx = 0;
 
   // Image configuration
   image_cfg_t image;
@@ -443,17 +442,18 @@ void camera_isp_thread(
   // Sensor configuration
   handle_sensor_init();
 
-  // Give the MIPI packet receiver a first buffer
-  s_chan_out_word(c_pkt, (unsigned)&packet_buffer[pkt_idx]);
-
+  // MIPI initial packets
+  unsigned pkt_idx = 0;
+  s_chan_out_word(c_pkt, (unsigned)&packet_buffer[pkt_idx++]);
+  s_chan_out_word(c_pkt, (unsigned)&packet_buffer[pkt_idx++]);
 
   SELECT_RES(
     CASE_THEN(c_pkt, on_c_pkt_change),
     CASE_THEN(c_cam, on_c_user_isp_change)) {
   on_c_pkt_change: { // attending mipi_packet_rx
     pkt = (mipi_packet_t*)s_chan_in_word(c_pkt);
-    pkt_idx = (pkt_idx + 1) & (MIPI_PKT_BUFFER_COUNT - 1);
     s_chan_out_word(c_pkt, (unsigned)&packet_buffer[pkt_idx]);
+    pkt_idx = (pkt_idx + 1) & (MIPI_PKT_BUFFER_COUNT - 1);
     camera_isp_packet_handler(pkt, &image, c_cam);
     continue;
     }

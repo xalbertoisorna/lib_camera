@@ -2,6 +2,7 @@ Test timing
 -----------
 
 This test is used to measure the time of RAW data stream from mipi. 
+It runs the lib ISP unchanged; a tap thread between the MIPI receiver and the ISP emits the xscope probes.
 
 Legend:
 

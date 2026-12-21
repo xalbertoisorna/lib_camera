@@ -15,6 +15,8 @@ lib_camera change log
   * CHANGED: captures start at a frame start and only complete frames are
     delivered.
   * CHANGED: in start/stop mode the sensor is in standby after initialisation.
+  * CHANGED: the MIPI receiver gets two packet buffers (one filling, one
+    queued), so the ISP can spend up to two line times on a line.
 
 2.0.2
 -----

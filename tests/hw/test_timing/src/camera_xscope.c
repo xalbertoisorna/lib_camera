@@ -10,7 +10,9 @@
 #include <xcore/channel.h>
 #include <xcore/port.h>
 #include <xcore/parallel.h>
+#include <xcore/select.h>
 #include <xccompat.h>
+#include <xscope.h>
 
 #include "camera.h"
 
@@ -18,7 +20,8 @@
 #include "camera_isp.h"
 
 DECLARE_JOB(camera_mipi_rx, (in_buffered_port_32_t, port_t, streaming_chanend_t, streaming_chanend_t));
-DECLARE_JOB(camera_isp_thread_xscope, (streaming_chanend_t, streaming_chanend_t, chanend_t));
+DECLARE_JOB(camera_isp_thread, (streaming_chanend_t, streaming_chanend_t, chanend_t));
+DECLARE_JOB(mipi_tap, (streaming_chanend_t, streaming_chanend_t));
 
 extern void camera_mipi_rx(
     in_buffered_port_32_t p_mipi_rxd,
@@ -26,15 +29,42 @@ extern void camera_mipi_rx(
     streaming_chanend_t c_pkt,
     chanend_t c_ctrl);
 
-extern void camera_isp_thread_xscope(
-    streaming_chanend_t c_pkt,
-    streaming_chanend_t c_ctrl,
-    chanend_t c_cam);
+// Passes the MIPI buffers between the receiver and the lib ISP, probing each packet
+void mipi_tap(streaming_chanend_t c_rx, streaming_chanend_t c_isp) {
+    unsigned frame = 0, line = 0;
+    xscope_mode_lossless();
+    xscope_int(SOF, -1);
+    xscope_int(EOF, -1);
+    xscope_int(RAW8, -1);
+    xscope_int(WC, -1);
+
+    SELECT_RES(
+        CASE_THEN(c_isp, on_buffer),
+        CASE_THEN(c_rx, on_packet)) {
+    on_buffer:
+        s_chan_out_word(c_rx, s_chan_in_word(c_isp));
+        continue;
+    on_packet: {
+        const mipi_packet_t* pkt = (const mipi_packet_t*)s_chan_in_word(c_rx);
+        const mipi_header_t header = pkt->header;
+        xscope_int(WC, MIPI_GET_WORD_COUNT(header));
+        switch (MIPI_GET_DATA_TYPE(header)) {
+            case MIPI_DT_FRAME_START: xscope_int(SOF, frame); line = 0; break;
+            case MIPI_DT_RAW8:        xscope_int(RAW8, line++); break;
+            case MIPI_DT_FRAME_END:   xscope_int(EOF, frame++); break;
+            default: break;
+        }
+        s_chan_out_word(c_isp, (unsigned)pkt);
+        continue;
+        }
+    }
+}
 
 void camera_main_xscope(chanend_t c_cam){
 
-    // Channels
+    // Channels: receiver <-> tap <-> ISP
     streaming_channel_t c_pkt = s_chan_alloc();
+    streaming_channel_t c_tap = s_chan_alloc();
     channel_t c_ctrl = s_chan_alloc();
 
     // Camera Init
@@ -50,9 +80,11 @@ void camera_main_xscope(chanend_t c_cam){
     // Parallel Jobs
     PAR_JOBS(
         PJOB(camera_mipi_rx, (ctx.p_mipi_rxd, ctx.p_mipi_rxa, c_pkt.end_a, c_ctrl.end_a)), // camera_mipi_rx.S
-        PJOB(camera_isp_thread_xscope,(c_pkt.end_b, c_ctrl.end_b, c_cam))
+        PJOB(mipi_tap, (c_pkt.end_b, c_tap.end_a)),
+        PJOB(camera_isp_thread, (c_tap.end_b, c_ctrl.end_b, c_cam))
     );
 
     s_chan_free(c_pkt);
+    s_chan_free(c_tap);
     s_chan_free(c_ctrl);
 }

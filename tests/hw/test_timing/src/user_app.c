@@ -22,10 +22,6 @@
 #define FILE2_NAME "capture2.rgb"
 
 
-extern void camera_isp_get_capture_xscope(chanend_t c_cam);
-extern void camera_isp_start_capture_xscope(chanend_t c_cam, image_cfg_t *image);
-
-
 static
 void save_image(image_cfg_t* image, char* filename) {
     uint8_t * img_ptr = (uint8_t*)image->ptr;
@@ -69,8 +65,10 @@ void user_app(chanend_t c_cam) {
 
     for (unsigned i = 0; i < n_captures; i++) {
         t_start[i] = get_reference_time();
-        camera_isp_start_capture_xscope(c_cam, &image);
-        camera_isp_get_capture_xscope(c_cam);
+        xscope_int(CAP, 1);
+        camera_isp_start_capture(c_cam, &image);
+        camera_isp_get_capture(c_cam);
+        xscope_int(CAP, 0);
         t_end[i] = get_reference_time();
     }
     

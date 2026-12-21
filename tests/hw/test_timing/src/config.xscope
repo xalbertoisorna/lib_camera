@@ -16,7 +16,6 @@
   <Probe name="SOF" type="CONTINUOUS" datatype="UINT" units="mV" enabled="true"/>
   <Probe name="RAW8" type="CONTINUOUS" datatype="UINT" units="mV" enabled="true"/>
   <Probe name="EOF" type="CONTINUOUS" datatype="UINT" units="mV" enabled="true"/>
-  <Probe name="PCKT" type="CONTINUOUS" datatype="UINT" units="mV" enabled="true"/>
   <Probe name="WC" type="CONTINUOUS" datatype="UINT" units="mV" enabled="true"/>
   <Probe name="CAP" type="CONTINUOUS" datatype="UINT" units="mV" enabled="true"/>
 </xSCOPEconfig>

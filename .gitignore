@@ -27,7 +27,7 @@ bin/
 **/dist*/
 **/dist_host*/
 !doc/tutorials/build_system/
-**/run_*.log
+*.log
 **/_doxygen/*
 **/_templates/*
 **/pdf/*
